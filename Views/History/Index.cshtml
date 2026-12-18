@@ -1,0 +1,55 @@
+@model IEnumerable<TodoApp.Models.TodoTask>
+
+@{
+    ViewData["Title"] = "Історія та архів завдань";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold m-0">Історія та архів завдань</h3>
+    <a asp-controller="Todo" asp-action="Index" class="btn btn-soft btn-sm">← Назад</a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="app-card p-5 text-center text-muted">
+        <i class="bi bi-archive fs-1 d-block mb-2 text-accent"></i>
+        <div class="fw-semibold">Архів порожній</div>
+        <div class="small">Тут з'являться виконані та архівовані завдання.</div>
+    </div>
+}
+else
+{
+    <div class="d-flex flex-column gap-2">
+        @foreach (var task in Model)
+        {
+            <div class="app-card p-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <div class="fw-bold mb-1" style="color: #F0F4FF; font-size: 1rem;">
+                        @task.Title
+                    </div>
+                    <div class="small" style="color: #A5ACC9;">
+                        Список: @(task.TodoList?.Title ?? "Основний список")
+                        • Категорія: @task.Category
+                        @if (task.CompletedAt.HasValue)
+                        {
+                            <span>• Виконано: @task.CompletedAt.Value.ToString("dd.MM.yyyy HH:mm")</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <form asp-action="Restore" asp-route-id="@task.Id" method="post" class="m-0">
+                        <button type="submit" class="btn-history btn-history-restore">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>Повернути
+                        </button>
+                    </form>
+                    <form asp-action="Delete" asp-route-id="@task.Id" method="post" class="m-0">
+                        <button type="submit" class="btn-history btn-history-delete">
+                            <i class="bi bi-trash3 me-1"></i>Видалити
+                        </button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+}

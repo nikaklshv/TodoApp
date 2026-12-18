@@ -1,0 +1,148 @@
+@model TodoApp.Models.TodoTask
+@using TodoApp.Models
+
+@{
+    var isOverdue = !Model.IsCompleted && Model.DueDate.HasValue && Model.DueDate.Value < DateTime.Now;
+    var isJustAdded = TempData["NewTaskId"] is int newId && newId == Model.Id;
+    var isJustCompleted = TempData["ToggledTaskId"] is int toggledId && toggledId == Model.Id && Model.IsCompleted;
+    var priorityClass = Model.Priority switch
+    {
+        PriorityLevel.High => "tag-high",
+        PriorityLevel.Medium => "tag-medium",
+        _ => "tag-low"
+    };
+    var priorityLabel = Model.Priority switch
+    {
+        PriorityLevel.High => "Високий",
+        PriorityLevel.Medium => "Середній",
+        _ => "Низький"
+    };
+    var categoryLabel = Model.Category switch
+    {
+        TaskCategory.Work => "Робота",
+        TaskCategory.Study => "Навчання",
+        TaskCategory.Personal => "Особисте",
+        _ => "Інше"
+    };
+    var totalSubs = Model.SubTasks.Count;
+    var doneSubs = Model.SubTasks.Count(s => s.IsCompleted);
+    var progress = totalSubs > 0 ? (int)((double)doneSubs / totalSubs * 100) : 0;
+}
+
+<div class="task-card @(Model.IsCompleted ? "is-done" : "") @(isJustAdded ? "task-just-added" : "") @(isJustCompleted ? "task-just-completed" : "")" data-task-card="@Model.Id">
+    <div class="d-flex justify-content-between align-items-start gap-3">
+        <div class="d-flex align-items-start gap-3 flex-grow-1">
+            <form asp-controller="Todo" asp-action="ToggleComplete" asp-route-id="@Model.Id" method="post">
+                <button type="submit" class="check-circle @(Model.IsCompleted ? "checked" : "")" title="Відмітити">
+                    <i class="bi bi-check-lg" style="font-size: 0.85rem;"></i>
+                </button>
+            </form>
+            <div class="flex-grow-1">
+                <div class="fw-bold @(Model.IsCompleted ? "text-decoration-line-through text-muted" : "")" style="font-size: 1rem;">
+                    @Model.Title
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.Description))
+                {
+                    <div class="small text-muted mt-1">@Model.Description</div>
+                }
+
+                <div class="inline-timer d-none mt-2" data-timer-setup="@Model.Id">
+                    <span class="small fw-semibold text-muted">Хвилин:</span>
+                    <input type="number" min="1" max="240" value="25" class="timer-input" data-timer-minutes="@Model.Id" />
+                    <button type="button" class="btn-timer finish" onclick="startPomodoro(@Model.Id, '@Model.Title.Replace("'", "\\'")')">
+                        <i class="bi bi-play-fill"></i> Старт
+                    </button>
+                    <button type="button" class="btn-timer" onclick="closeTimerSetup(@Model.Id)" title="Закрити">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="inline-timer d-none mt-2" data-timer-widget="@Model.Id">
+                    <span class="timer-dot" data-timer-dot="@Model.Id"></span>
+                    <span class="fw-bold text-accent" data-timer-display="@Model.Id">25:00</span>
+                    <button type="button" class="btn-timer" onclick="togglePausePomodoro()" data-timer-pause="@Model.Id" title="Пауза / Продовжити">
+                        <i class="bi bi-pause-fill"></i>
+                    </button>
+                    <button type="button" class="btn-timer finish" onclick="completePomodoroEarly()" title="Завершити і зберегти час">
+                        <i class="bi bi-check-lg"></i> Завершити
+                    </button>
+                    <button type="button" class="btn-timer cancel" onclick="cancelPomodoro()" title="Відмінити без збереження">
+                        <i class="bi bi-x-lg"></i> Відмінити
+                    </button>
+                </div>
+
+                @if (totalSubs > 0)
+                {
+                    <div class="mt-2" style="max-width: 240px;">
+                        <div class="d-flex justify-content-between text-muted mb-1" style="font-size: 0.75rem;">
+                            <span><i class="bi bi-list-check me-1"></i>Кроки</span>
+                            <span class="fw-semibold">@doneSubs/@totalSubs</span>
+                        </div>
+                        <div class="progress" style="height: 5px; background: var(--bg-subtle); border-radius: 99px;">
+                            <div class="progress-bar bg-accent" style="width: @progress%"></div>
+                        </div>
+                    </div>
+                }
+
+                <div class="d-flex flex-wrap gap-2 mt-2 pt-1">
+                    <span class="tag-pill @priorityClass">
+                        <i class="bi bi-flag-fill"></i>@priorityLabel
+                    </span>
+                    <span class="tag-pill">
+                        <i class="bi bi-tag"></i>@categoryLabel
+                    </span>
+                    @if (Model.TodoList != null)
+                    {
+                        <span class="tag-pill">
+                            <i class="bi bi-folder2"></i>@Model.TodoList.Title
+                        </span>
+                    }
+                    @if (Model.DueDate.HasValue)
+                    {
+                        <span class="tag-pill @(isOverdue ? "tag-overdue" : "tag-date")">
+                            <i class="bi bi-calendar-event"></i>@Model.DueDate.Value.ToString("dd.MM HH:mm")
+                        </span>
+                    }
+                    @if (Model.Recurrence != RecurrenceType.None)
+                    {
+                        <span class="tag-pill">
+                            <i class="bi bi-arrow-repeat"></i>@(Model.Recurrence == RecurrenceType.Daily ? "Щодня" : "Щотижня")
+                        </span>
+                    }
+                    @if (Model.FocusMinutes > 0)
+                    {
+                        <span class="tag-pill">
+                            <i class="bi bi-stopwatch"></i>@Model.FocusMinutes хв
+                        </span>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-1">
+            @if (!Model.IsCompleted)
+            {
+                <button type="button" class="btn-icon" data-focus-btn="@Model.Id" title="Налаштувати таймер фокусу"
+                        onclick="openTimerSetup(@Model.Id)">
+                    <i class="bi bi-stopwatch"></i>
+                </button>
+            }
+            <a asp-controller="Todo" asp-action="Edit" asp-route-id="@Model.Id" class="btn-icon" title="Редагувати">
+                <i class="bi bi-pencil"></i>
+            </a>
+            @if (Model.IsCompleted)
+            {
+                <form asp-controller="Todo" asp-action="ArchiveTask" asp-route-id="@Model.Id" method="post">
+                    <button type="submit" class="btn-icon" title="В архів">
+                        <i class="bi bi-archive"></i>
+                    </button>
+                </form>
+            }
+            <form asp-controller="Todo" asp-action="DeleteTask" asp-route-id="@Model.Id" method="post">
+                <button type="submit" class="btn-icon danger" title="Видалити">
+                    <i class="bi bi-trash3"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>

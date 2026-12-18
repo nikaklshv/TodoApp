@@ -1,0 +1,335 @@
+﻿@model Microsoft.AspNetCore.Identity.IdentityUser
+
+@{
+    ViewData["Title"] = "Редагування профілю";
+    var displayName = !string.IsNullOrWhiteSpace(Model.UserName) ? Model.UserName : Model.Email ?? "U";
+    var initial = displayName.Trim()[0].ToString().ToUpper();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <div class="text-uppercase small fw-semibold text-accent mb-1" style="letter-spacing: 0.08em; font-size: 0.72rem;">
+            Акаунт
+        </div>
+        <h3 class="fw-bold m-0">Налаштування профілю</h3>
+    </div>
+    <a asp-controller="Todo" asp-action="Index" class="btn btn-soft btn-sm px-3 py-2">
+        <i class="bi bi-arrow-left me-1"></i>До справ
+    </a>
+</div>
+
+@if (TempData["ProfileSuccess"] != null)
+{
+    <div class="alert alert-success d-flex align-items-center gap-2 rounded-3 mb-4" role="alert">
+        <i class="bi bi-check-circle-fill"></i>
+        <span>@TempData["ProfileSuccess"]</span>
+    </div>
+}
+@if (TempData["ProfileError"] != null)
+{
+    <div class="alert alert-danger d-flex align-items-center gap-2 rounded-3 mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>@TempData["ProfileError"]</span>
+    </div>
+}
+
+<div class="row g-4 align-items-start">
+    <!-- Ліва колонка: Картка профілю + навігація -->
+    <div class="col-lg-4">
+        <div class="app-card profile-identity-card p-4 mb-3 text-center">
+            <div class="profile-avatar-ring mx-auto mb-3">
+                <div class="profile-avatar-core">@initial</div>
+            </div>
+            <h5 class="fw-bold mb-1 text-truncate">@Model.UserName</h5>
+            <div class="small text-muted text-truncate mb-3">@Model.Email</div>
+
+            <div class="d-flex justify-content-center flex-wrap gap-2">
+                <span class="mini-stat-chip">
+                    <span class="mini-dot" style="background: var(--neon-green);"></span>
+                    <span class="text-muted">Статус:</span>
+                    <strong style="color: var(--neon-green);">Активний</strong>
+                </span>
+            </div>
+        </div>
+
+        <div class="app-card p-2">
+            <div class="nav flex-column nav-pills profile-nav gap-1" id="profileTabs" role="tablist">
+                <button class="profile-nav-btn active" id="tab-general-btn" data-bs-toggle="pill" data-bs-target="#tab-general" type="button" role="tab">
+                    <span class="profile-nav-icon"><i class="bi bi-person-badge"></i></span>
+                    <span class="text-start">
+                        <span class="d-block fw-semibold">Основні дані</span>
+                        <span class="d-block small text-muted" style="font-size: 0.75rem;">Логін, email та телефон</span>
+                    </span>
+                </button>
+                <button class="profile-nav-btn" id="tab-security-btn" data-bs-toggle="pill" data-bs-target="#tab-security" type="button" role="tab">
+                    <span class="profile-nav-icon"><i class="bi bi-shield-lock"></i></span>
+                    <span class="text-start">
+                        <span class="d-block fw-semibold">Безпека та пароль</span>
+                        <span class="d-block small text-muted" style="font-size: 0.75rem;">Оновлення пароля входу</span>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Права колонка: Вміст вкладок -->
+    <div class="col-lg-8">
+        <div class="tab-content" id="profileTabsContent">
+            <!-- Вкладка 1: Основні дані -->
+            <div class="tab-pane fade show active" id="tab-general" role="tabpanel">
+                <div class="app-card p-4">
+                    <div class="d-flex align-items-center gap-3 pb-3 mb-4 border-bottom">
+                        <div class="settings-header-icon">
+                            <i class="bi bi-person-vcard"></i>
+                        </div>
+                        <div>
+                            <h5 class="fw-bold m-0">Основні дані</h5>
+                            <div class="small text-muted">Оновіть інформацію вашого облікового запису</div>
+                        </div>
+                    </div>
+
+                    <form asp-action="UpdateInfo" method="post">
+                        @Html.AntiForgeryToken()
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold text-muted">Логін (ім'я користувача)</label>
+                            <div class="cyber-input-wrap">
+                                <i class="bi bi-person cyber-input-icon"></i>
+                                <input type="text" name="userName" value="@Model.UserName" class="form-control cyber-input" placeholder="Введіть логін" required />
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold text-muted">Email</label>
+                            <div class="cyber-input-wrap">
+                                <i class="bi bi-envelope cyber-input-icon"></i>
+                                <input type="email" name="email" value="@Model.Email" class="form-control cyber-input" placeholder="name@example.com" required />
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label small fw-semibold text-muted">Телефон (необов'язково)</label>
+                            <div class="cyber-input-wrap">
+                                <i class="bi bi-telephone cyber-input-icon"></i>
+                                <input type="text" name="phoneNumber" value="@Model.PhoneNumber" class="form-control cyber-input" placeholder="+380..." />
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end pt-3 border-top">
+                            <button type="submit" class="btn btn-accent px-4">
+                                <i class="bi bi-check2 me-1"></i>Зберегти зміни
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Вкладка 2: Зміна пароля -->
+            <div class="tab-pane fade" id="tab-security" role="tabpanel">
+                <div class="app-card p-4">
+                    <div class="d-flex align-items-center gap-3 pb-3 mb-4 border-bottom">
+                        <div class="settings-header-icon" style="color: var(--accent-secondary); background: rgba(129, 140, 248, 0.12); border-color: rgba(129, 140, 248, 0.3);">
+                            <i class="bi bi-shield-check"></i>
+                        </div>
+                        <div>
+                            <h5 class="fw-bold m-0">Зміна пароля</h5>
+                            <div class="small text-muted">Використовуйте надійний пароль щонайменше з 6 символів</div>
+                        </div>
+                    </div>
+
+                    <form asp-action="ChangePassword" method="post">
+                        @Html.AntiForgeryToken()
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold text-muted">Поточний пароль</label>
+                            <div class="cyber-input-wrap">
+                                <i class="bi bi-lock cyber-input-icon"></i>
+                                <input type="password" name="currentPassword" class="form-control cyber-input cyber-input-pwd" placeholder="••••••••" required />
+                                <button type="button" class="pwd-toggle-btn" tabindex="-1" aria-label="Показати пароль">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-muted">Новий пароль</label>
+                                <div class="cyber-input-wrap">
+                                    <i class="bi bi-key cyber-input-icon"></i>
+                                    <input type="password" name="newPassword" class="form-control cyber-input cyber-input-pwd" placeholder="••••••••" required />
+                                    <button type="button" class="pwd-toggle-btn" tabindex="-1" aria-label="Показати пароль">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-muted">Підтвердіть новий пароль</label>
+                                <div class="cyber-input-wrap">
+                                    <i class="bi bi-check2-circle cyber-input-icon"></i>
+                                    <input type="password" name="confirmPassword" class="form-control cyber-input cyber-input-pwd" placeholder="••••••••" required />
+                                    <button type="button" class="pwd-toggle-btn" tabindex="-1" aria-label="Показати пароль">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end pt-3 border-top">
+                            <button type="submit" class="btn btn-accent px-4">
+                                <i class="bi bi-shield-lock me-1"></i>Оновити пароль
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .profile-identity-card {
+        background: radial-gradient(circle at 50% 0%, rgba(34, 211, 238, 0.14), transparent 65%), var(--bg-surface);
+        border-color: rgba(34, 211, 238, 0.2);
+    }
+
+    .profile-avatar-ring {
+        width: 82px;
+        height: 82px;
+        border-radius: 22px;
+        padding: 3px;
+        background: linear-gradient(135deg, var(--accent), var(--accent-secondary));
+        box-shadow: 0 0 24px rgba(34, 211, 238, 0.25);
+    }
+
+    .profile-avatar-core {
+        width: 100%;
+        height: 100%;
+        border-radius: 19px;
+        background: #0B101D;
+        color: var(--text-main);
+        font-family: 'Chakra Petch', sans-serif;
+        font-size: 2rem;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .profile-nav-btn {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        padding: 0.75rem 0.9rem;
+        border-radius: 12px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text-muted);
+        transition: all 0.18s ease;
+        cursor: pointer;
+    }
+
+        .profile-nav-btn:hover {
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-main);
+        }
+
+        .profile-nav-btn.active {
+            background: linear-gradient(90deg, rgba(34, 211, 238, 0.14), rgba(129, 140, 248, 0.06));
+            border-color: rgba(34, 211, 238, 0.3);
+            color: var(--accent);
+        }
+
+    .profile-nav-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.05);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.05rem;
+        flex-shrink: 0;
+    }
+
+    .profile-nav-btn.active .profile-nav-icon {
+        background: rgba(34, 211, 238, 0.18);
+        color: var(--accent);
+    }
+
+    .settings-header-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: rgba(34, 211, 238, 0.12);
+        border: 1px solid rgba(34, 211, 238, 0.3);
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+        flex-shrink: 0;
+    }
+
+    .cyber-input-wrap {
+        position: relative;
+    }
+
+    .cyber-input-icon {
+        position: absolute;
+        left: 13px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--text-muted);
+        font-size: 0.95rem;
+        pointer-events: none;
+    }
+
+    .cyber-input {
+        padding-left: 2.5rem !important;
+        height: 44px;
+    }
+
+    .cyber-input-pwd {
+        padding-right: 2.6rem !important;
+    }
+
+    .pwd-toggle-btn {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        padding: 4px 6px;
+        cursor: pointer;
+        transition: color 0.15s ease;
+    }
+
+        .pwd-toggle-btn:hover {
+            color: var(--accent);
+        }
+</style>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.pwd-toggle-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const wrap = btn.closest('.cyber-input-wrap');
+                    const input = wrap ? wrap.querySelector('input') : null;
+                    const icon = btn.querySelector('i');
+                    if (!(input instanceof HTMLInputElement)) return;
+
+                    const isHidden = input.type === 'password';
+                    input.type = isHidden ? 'text' : 'password';
+                    if (icon) {
+                        icon.classList.toggle('bi-eye', !isHidden);
+                        icon.classList.toggle('bi-eye-slash', isHidden);
+                    }
+                });
+            });
+        });
+    </script>
+}

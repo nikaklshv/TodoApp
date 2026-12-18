@@ -1,0 +1,397 @@
+@model IEnumerable<TodoApp.Models.TodoTask>
+@using TodoApp.Models
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Мій день";
+    var allTasks = Model.ToList();
+    var now = DateTime.Now;
+    var todayEnd = DateTime.Today.AddDays(1);
+
+    var overdueTasks = allTasks
+        .Where(t => !t.IsCompleted && t.DueDate.HasValue && t.DueDate.Value < now)
+        .OrderBy(t => t.DueDate)
+        .ToList();
+
+    var todayActiveTasks = allTasks
+        .Where(t => !t.IsCompleted && (!t.DueDate.HasValue || t.DueDate.Value >= now))
+        .OrderByDescending(t => t.Priority)
+        .ThenBy(t => t.DueDate)
+        .ToList();
+
+    var completedTasks = allTasks
+        .Where(t => t.IsCompleted)
+        .ToList();
+
+    var totalCount = allTasks.Count;
+    var completedCount = completedTasks.Count;
+    var highPriorityCount = allTasks.Count(t => !t.IsCompleted && t.Priority == PriorityLevel.High);
+    var focusMinutesToday = allTasks.Sum(t => t.FocusMinutes);
+    var progressPercent = totalCount > 0 ? (int)Math.Round((double)completedCount / totalCount * 100) : 0;
+
+    var greeting = now.Hour switch
+    {
+        >= 5 and < 12 => "Добрий ранок",
+        >= 12 and < 18 => "Добрий день",
+        >= 18 and < 23 => "Добрий вечір",
+        _ => "Нічний режим"
+    };
+
+    var ukCulture = new CultureInfo("uk-UA");
+    var formattedDate = now.ToString("dddd, d MMMM yyyy", ukCulture);
+    formattedDate = char.ToUpper(formattedDate[0]) + formattedDate.Substring(1);
+}
+
+<!-- 1. Daily HUD Hero -->
+<div class="app-card today-hero p-4 mb-4">
+    <div class="row g-4 align-items-center">
+        <div class="col-lg-8">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="today-badge">
+                    <i class="bi bi-sun-fill me-1"></i>@formattedDate
+                </span>
+                <span class="today-clock" id="liveTodayClock">@now.ToString("HH:mm")</span>
+            </div>
+
+            <h2 class="fw-bold mb-1">@greeting!</h2>
+            <p class="text-muted mb-3">
+                @if (totalCount == 0)
+                {
+                    <span>На сьогодні завдань немає — чудовий час спланувати день або відпочити.</span>
+                }
+                else if (completedCount == totalCount)
+                {
+                    <span>Усі завдання на сьогодні виконано! Можна закривати ноутбук із чистою совістю.</span>
+                }
+                else
+                {
+                    <span>Залишилось закрити <strong class="text-white">@(totalCount - completedCount)</strong> з @totalCount завдань. Сфокусуйся на головному.</span>
+                }
+            </p>
+
+            <div class="d-flex flex-wrap gap-2">
+                <div class="mini-stat-chip">
+                    <span class="mini-dot" style="background: var(--accent);"></span>
+                    <span class="text-muted">Усього:</span>
+                    <strong class="text-white">@totalCount</strong>
+                </div>
+                @if (overdueTasks.Any())
+                {
+                    <div class="mini-stat-chip is-danger">
+                        <span class="mini-dot" style="background: var(--neon-red);"></span>
+                        <span class="text-muted">Прострочено:</span>
+                        <strong style="color: var(--neon-red);">@overdueTasks.Count</strong>
+                    </div>
+                }
+                @if (highPriorityCount > 0)
+                {
+                    <div class="mini-stat-chip">
+                        <span class="mini-dot" style="background: var(--neon-yellow);"></span>
+                        <span class="text-muted">Високий пріоритет:</span>
+                        <strong style="color: var(--neon-yellow);">@highPriorityCount</strong>
+                    </div>
+                }
+                <div class="mini-stat-chip">
+                    <span class="mini-dot" style="background: var(--accent-secondary);"></span>
+                    <span class="text-muted">Фокус:</span>
+                    <strong style="color: var(--accent-secondary);">@focusMinutesToday хв</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 d-flex flex-lg-column align-items-center align-items-lg-end justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="today-ring" style="--p: @progressPercent;">
+                    <div class="today-ring-inner">
+                        <span class="fw-bold fs-5 text-white">@progressPercent%</span>
+                        <span class="text-muted" style="font-size: 0.68rem;">дня</span>
+                    </div>
+                </div>
+                <div class="d-flex flex-column gap-2">
+                    <a asp-action="Index" class="btn btn-accent btn-sm px-3">
+                        <i class="bi bi-plus-lg me-1"></i>Додати / Списки
+                    </a>
+                    <a asp-controller="Analytics" asp-action="Index" class="btn btn-soft btn-sm px-3">
+                        <i class="bi bi-bar-chart-line me-1"></i>Аналітика
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Швидкі фільтри -->
+@if (allTasks.Any())
+{
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div class="d-flex flex-wrap gap-2" id="todayFilterBar">
+            <button type="button" class="today-filter-pill is-active" data-filter="all">
+                Усі <span class="ms-1 opacity-75">@totalCount</span>
+            </button>
+            @if (overdueTasks.Any())
+            {
+                <button type="button" class="today-filter-pill is-danger-pill" data-filter="overdue">
+                    <i class="bi bi-exclamation-circle me-1"></i>Прострочені <span class="ms-1 opacity-75">@overdueTasks.Count</span>
+                </button>
+            }
+            @if (highPriorityCount > 0)
+            {
+                <button type="button" class="today-filter-pill" data-filter="high">
+                    <i class="bi bi-flag-fill me-1 text-danger"></i>Високий пріоритет <span class="ms-1 opacity-75">@highPriorityCount</span>
+                </button>
+            }
+            @if (completedTasks.Any())
+            {
+                <button type="button" class="today-filter-pill" data-filter="completed">
+                    <i class="bi bi-check2-all me-1 text-success"></i>Виконані <span class="ms-1 opacity-75">@completedCount</span>
+                </button>
+            }
+        </div>
+    </div>
+}
+
+<!-- 3. Секції завдань -->
+@if (!allTasks.Any())
+{
+    <div class="app-card p-5 text-center">
+        <div class="today-empty-icon mx-auto mb-3">
+            <i class="bi bi-stars"></i>
+        </div>
+        <h4 class="fw-bold mb-1">Чистий горизонт</h4>
+        <p class="text-muted small mb-3">На сьогодні не заплановано жодного завдання.</p>
+        <a asp-action="Index" class="btn btn-accent btn-sm px-4">
+            <i class="bi bi-grid-1x2 me-1"></i>Перейти до моїх справ
+        </a>
+    </div>
+}
+else
+{
+    @if (overdueTasks.Any())
+    {
+        <div class="today-section mb-4" data-section="overdue">
+            <div class="today-section-header mb-3">
+                <span class="section-dot" style="background: var(--neon-red); box-shadow: 0 0 10px var(--neon-red);"></span>
+                <h5 class="fw-bold m-0" style="color: var(--neon-red);">Потребують уваги (прострочені)</h5>
+                <span class="tag-pill tag-high ms-1">@overdueTasks.Count</span>
+            </div>
+            <div class="tasks-grid">
+                @foreach (var task in overdueTasks)
+                {
+                    <div class="today-card-wrap"
+                         data-overdue="true"
+                         data-high="@(task.Priority == PriorityLevel.High ? "true" : "false")"
+                         data-completed="false">
+                        <partial name="_TaskCard" model="task" />
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    @if (todayActiveTasks.Any())
+    {
+        <div class="today-section mb-4" data-section="today">
+            <div class="today-section-header mb-3">
+                <span class="section-dot" style="background: var(--accent); box-shadow: 0 0 10px var(--accent);"></span>
+                <h5 class="fw-bold m-0">У плані на сьогодні</h5>
+                <span class="tag-pill tag-low ms-1">@todayActiveTasks.Count</span>
+            </div>
+            <div class="tasks-grid">
+                @foreach (var task in todayActiveTasks)
+                {
+                    <div class="today-card-wrap"
+                         data-overdue="false"
+                         data-high="@(task.Priority == PriorityLevel.High ? "true" : "false")"
+                         data-completed="false">
+                        <partial name="_TaskCard" model="task" />
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    @if (completedTasks.Any())
+    {
+        <div class="today-section mb-4" data-section="completed">
+            <div class="today-section-header mb-3">
+                <span class="section-dot" style="background: var(--neon-green); box-shadow: 0 0 10px var(--neon-green);"></span>
+                <h5 class="fw-bold m-0 text-success">Виконано сьогодні</h5>
+                <span class="tag-pill ms-1" style="color: var(--neon-green); border-color: rgba(52, 211, 153, 0.35);">@completedTasks.Count</span>
+            </div>
+            <div class="tasks-grid">
+                @foreach (var task in completedTasks)
+                {
+                    <div class="today-card-wrap"
+                         data-overdue="false"
+                         data-high="false"
+                         data-completed="true">
+                        <partial name="_TaskCard" model="task" />
+                    </div>
+                }
+            </div>
+        </div>
+    }
+}
+
+<style>
+    .today-hero {
+        background: radial-gradient(circle at 90% 15%, rgba(34, 211, 238, 0.14), transparent 45%), radial-gradient(circle at 10% 90%, rgba(129, 140, 248, 0.12), transparent 45%), var(--bg-surface);
+        border: 1px solid rgba(34, 211, 238, 0.22);
+    }
+
+    .today-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.28rem 0.75rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--accent);
+        background: rgba(34, 211, 238, 0.12);
+        border: 1px solid rgba(34, 211, 238, 0.3);
+    }
+
+    .today-clock {
+        font-family: 'Chakra Petch', sans-serif;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--text-muted);
+        padding: 0.25rem 0.65rem;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--border-soft);
+    }
+
+    .today-ring {
+        width: 86px;
+        height: 86px;
+        border-radius: 50%;
+        background: conic-gradient(var(--accent) calc(var(--p) * 1%), rgba(255, 255, 255, 0.07) 0);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 0 22px rgba(34, 211, 238, 0.18);
+        flex-shrink: 0;
+    }
+
+    .today-ring-inner {
+        width: 68px;
+        height: 68px;
+        border-radius: 50%;
+        background: #0B101D;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        line-height: 1.1;
+    }
+
+    .today-filter-pill {
+        padding: 0.42rem 0.9rem;
+        border-radius: 10px;
+        font-size: 0.84rem;
+        font-weight: 500;
+        color: var(--text-muted);
+        background: var(--bg-surface);
+        border: 1px solid var(--border-soft);
+        cursor: pointer;
+        transition: all 0.18s ease;
+    }
+
+        .today-filter-pill:hover {
+            color: var(--text-main);
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+
+        .today-filter-pill.is-active {
+            color: var(--accent);
+            background: rgba(34, 211, 238, 0.12);
+            border-color: rgba(34, 211, 238, 0.4);
+            font-weight: 600;
+        }
+
+        .today-filter-pill.is-danger-pill.is-active {
+            color: var(--neon-red);
+            background: rgba(251, 113, 133, 0.12);
+            border-color: rgba(251, 113, 133, 0.45);
+        }
+
+    .today-section-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .section-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+
+    .today-empty-icon {
+        width: 58px;
+        height: 58px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, rgba(34, 211, 238, 0.18), rgba(129, 140, 248, 0.18));
+        border: 1px solid rgba(34, 211, 238, 0.3);
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.6rem;
+    }
+</style>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // Живий годинник
+            const clockEl = document.getElementById('liveTodayClock');
+            if (clockEl instanceof HTMLElement) {
+                setInterval(function () {
+                    const d = new Date();
+                    const hh = String(d.getHours()).padStart(2, '0');
+                    const mm = String(d.getMinutes()).padStart(2, '0');
+                    clockEl.textContent = `${hh}:${mm}`;
+                }, 15000);
+            }
+
+            // Швидкі фільтри
+            const buttons = document.querySelectorAll('#todayFilterBar .today-filter-pill');
+            const sections = document.querySelectorAll('.today-section');
+
+            buttons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const filter = btn.getAttribute('data-filter') || 'all';
+
+                    buttons.forEach(b => b.classList.remove('is-active'));
+                    btn.classList.add('is-active');
+
+                    sections.forEach(function (section) {
+                        if (!(section instanceof HTMLElement)) return;
+                        const cards = section.querySelectorAll('.today-card-wrap');
+                        let visibleInSection = 0;
+
+                        cards.forEach(function (card) {
+                            if (!(card instanceof HTMLElement)) return;
+                            const isOverdue = card.getAttribute('data-overdue') === 'true';
+                            const isHigh = card.getAttribute('data-high') === 'true';
+                            const isCompleted = card.getAttribute('data-completed') === 'true';
+
+                            let show = true;
+                            if (filter === 'overdue') show = isOverdue;
+                            else if (filter === 'high') show = isHigh;
+                            else if (filter === 'completed') show = isCompleted;
+
+                            card.classList.toggle('d-none', !show);
+                            if (show) visibleInSection++;
+                        });
+
+                        section.classList.toggle('d-none', visibleInSection === 0);
+                    });
+                });
+            });
+        });
+    </script>
+}

@@ -1,0 +1,46 @@
+﻿@page
+@model RegisterModel
+@{
+    ViewData["Title"] = "Реєстрація";
+}
+
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <div class="auth-badge"><i class="bi bi-person-plus-fill"></i></div>
+        <h3 class="fw-bold text-center mb-1">Створити акаунт</h3>
+        <p class="text-muted text-center small mb-4">Почни організовувати свої задачі в TaskFlow</p>
+
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small rounded-3"></div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">Email</label>
+                <input asp-for="Input.Email" class="form-control" placeholder="name@example.com" autocomplete="username" />
+                <span asp-validation-for="Input.Email" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">Пароль</label>
+                <input asp-for="Input.Password" class="form-control" placeholder="Мінімум 6 символів, велика літера та цифра" autocomplete="new-password" />
+                <span asp-validation-for="Input.Password" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label small fw-semibold">Підтвердження пароля</label>
+                <input asp-for="Input.ConfirmPassword" class="form-control" placeholder="Повторіть пароль" autocomplete="new-password" />
+                <span asp-validation-for="Input.ConfirmPassword" class="text-danger small"></span>
+            </div>
+
+            <button type="submit" class="btn btn-accent w-100 py-2 mb-3">Зареєструватися</button>
+
+            <div class="text-center small text-muted">
+                Вже є акаунт?
+                <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl" class="text-accent fw-semibold text-decoration-none">Увійти</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,241 @@
+@model TodoApp.ViewModels.AnalyticsViewModel
+@using System.Text.Json
+
+@{
+    ViewData["Title"] = "Аналітика продуктивності";
+    var completionRate = Model.TotalTasks > 0
+        ? (int)Math.Round((double)Model.CompletedTasks / Model.TotalTasks * 100)
+        : 0;
+    var activeTasks = Math.Max(0, Model.TotalTasks - Model.CompletedTasks);
+    var statusText = completionRate switch
+    {
+        >= 80 => "Чудовий темп! Майже всі завдання закрито.",
+        >= 40 => "Стабільний прогрес. Продовжуй у тому ж дусі.",
+        > 0 => "Гарний старт! Сфокусуйся на найближчих дедлайнах.",
+        _ => "Поки немає виконаних завдань — час закрити перше."
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h3 class="fw-bold m-0">Аналітика продуктивності</h3>
+        <div class="small text-muted">@statusText</div>
+    </div>
+    <a asp-controller="Todo" asp-action="Index" class="btn btn-soft btn-sm px-3">
+        <i class="bi bi-arrow-left me-1"></i>До списку справ
+    </a>
+</div>
+
+<!-- KPI-картки -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="app-card p-3 h-100 d-flex align-items-center gap-3">
+            <div class="stat-icon-box" style="background: #1C1C1F; color: #F4F4F5; border: 1px solid #26262A;">
+                <i class="bi bi-layers-fill"></i>
+            </div>
+            <div>
+                <div class="small text-muted">Усього завдань</div>
+                <div class="fs-3 fw-bold lh-1 mt-1">@Model.TotalTasks</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="app-card p-3 h-100 d-flex align-items-center gap-3">
+            <div class="stat-icon-box" style="background: #1C1C1F; color: #F4F4F5; border: 1px solid #26262A;">
+                <i class="bi bi-check-circle-fill"></i>
+            </div>
+            <div>
+                <div class="small text-muted">Виконано</div>
+                <div class="fs-3 fw-bold lh-1 mt-1">@Model.CompletedTasks</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="app-card p-3 h-100 d-flex align-items-center gap-3">
+            <div class="stat-icon-box" style="background: rgba(220, 76, 76, 0.12); color: #DC4C4C; border: 1px solid rgba(220, 76, 76, 0.3);">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+            </div>
+            <div>
+                <div class="small text-muted">Прострочено</div>
+                <div class="fs-3 fw-bold lh-1 mt-1" style="color: #DC4C4C;">@Model.OverdueTasks</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="app-card p-3 h-100 d-flex align-items-center gap-3">
+            <div class="stat-icon-box" style="background: #1C1C1F; color: #F4F4F5; border: 1px solid #26262A;">
+                <i class="bi bi-stopwatch-fill"></i>
+            </div>
+            <div>
+                <div class="small text-muted">Час у фокусі</div>
+                <div class="fs-3 fw-bold lh-1 mt-1 text-accent">@Model.TotalFocusMinutes <span class="fs-6 fw-semibold text-muted">хв</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Смуга загальної ефективності -->
+<div class="app-card p-3 px-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="d-flex align-items-center gap-2">
+            <span class="fw-bold">Загальний прогрес виконання</span>
+            <span class="tag-pill">Активних: @activeTasks</span>
+        </div>
+        <span class="fw-bold text-accent">@completionRate%</span>
+    </div>
+    <div class="progress" style="height: 8px; background: var(--bg-subtle); border-radius: 99px;">
+        <div class="progress-bar bg-accent" role="progressbar" style="width: @completionRate%; border-radius: 99px;"></div>
+    </div>
+</div>
+
+<!-- Графіки з фіксованою висотою -->
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="app-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold m-0">Активність за 7 днів</h5>
+                    <div class="small text-muted">Кількість завершених завдань щодня</div>
+                </div>
+                <span class="tag-pill"><i class="bi bi-calendar3"></i>Тиждень</span>
+            </div>
+            <div style="position: relative; height: 240px; width: 100%;">
+                <canvas id="weeklyChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="app-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold m-0">Розподіл за категоріями</h5>
+                    <div class="small text-muted">Співвідношення всіх завдань</div>
+                </div>
+                <span class="tag-pill"><i class="bi bi-pie-chart"></i>Категорії</span>
+            </div>
+            <div style="position: relative; height: 240px; width: 100%;">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .stat-icon-box {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+        flex-shrink: 0;
+    }
+</style>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // @@ts-nocheck
+        document.addEventListener('DOMContentLoaded', function () {
+            const weeklyData = @Html.Raw(JsonSerializer.Serialize(Model.CompletedLast7Days));
+            const categoryData = @Html.Raw(JsonSerializer.Serialize(Model.TasksByCategory));
+            const ChartLib = Reflect.get(window, 'Chart');
+
+            if (!ChartLib) return;
+
+            const categoryNames = new Map([
+                ['Work', 'Робота'],
+                ['Study', 'Навчання'],
+                ['Personal', 'Особисте'],
+                ['Other', 'Інше']
+            ]);
+
+            const weeklyEl = document.getElementById('weeklyChart');
+            if (weeklyEl instanceof HTMLCanvasElement) {
+                const ctx = weeklyEl.getContext('2d');
+                if (ctx) {
+                    const gradient = ctx.createLinearGradient(0, 0, 0, 240);
+                    gradient.addColorStop(0, '#00F0FF');
+                    gradient.addColorStop(1, '#B026FF');
+
+
+                    new ChartLib(weeklyEl, {
+                        type: 'bar',
+                        data: {
+                            labels: Object.keys(weeklyData),
+                            datasets: [{
+                                label: 'Виконано',
+                                data: Object.values(weeklyData),
+                                backgroundColor: gradient,
+                                borderRadius: 6,
+                                borderSkipped: false,
+                                maxBarThickness: 36
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: false }
+                            },
+                            scales: {
+                                x: {
+                                    grid: { display: false },
+                                    border: { display: false },
+                                    ticks: { color: '#8E8E93' }
+                                },
+                                y: {
+                                    beginAtZero: true,
+                                    border: { display: false },
+                                    grid: { color: '#26262A' },
+                                    ticks: { stepSize: 1, precision: 0, color: '#8E8E93' }
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+
+            const catEl = document.getElementById('categoryChart');
+            if (catEl instanceof HTMLCanvasElement) {
+                const translatedLabels = Object.keys(categoryData).map(k => categoryNames.get(k) || k);
+
+                new ChartLib(catEl, {
+                    type: 'doughnut',
+                    data: {
+                        labels: translatedLabels,
+                        datasets: [{
+                            data: Object.values(categoryData),
+                            backgroundColor: ['#00F0FF', '#B026FF', '#00FF9F', '#FCEE0A'],
+                            borderWidth: 2,
+                            borderColor: '#0E0E16',
+                            hoverOffset: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '72%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    color: '#8E8E93',
+                                    usePointStyle: true,
+                                    pointStyle: 'circle',
+                                    padding: 16,
+                                    font: { size: 12, weight: '600' }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    </script>
+}

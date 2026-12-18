@@ -1,0 +1,434 @@
+@model TodoApp.ViewModels.TodoIndexViewModel
+@using TodoApp.Models
+
+@{
+    ViewData["Title"] = "Мої справи";
+    var currentListTitle = Model.SelectedListId.HasValue
+        ? Model.Lists.FirstOrDefault(l => l.Id == Model.SelectedListId)?.Title ?? "Мої справи"
+        : "Усі завдання";
+
+    var totalCount = Model.Tasks.Count;
+    var completedCount = Model.Tasks.Count(t => t.IsCompleted);
+    var overdueCount = Model.Tasks.Count(t => !t.IsCompleted && t.DueDate.HasValue && t.DueDate.Value < DateTime.Now);
+    var activeCount = totalCount - completedCount;
+
+    string GetCategoryName(TaskCategory? cat) => cat switch
+    {
+        TaskCategory.Work => "Робота",
+        TaskCategory.Study => "Навчання",
+        TaskCategory.Personal => "Особисте",
+        TaskCategory.Other => "Інше",
+        _ => "Усі категорії"
+    };
+
+    var currentStatusLabel = Model.SelectedStatus switch
+    {
+        "active" => "Невиконані",
+        "completed" => "Виконані",
+        _ => "Усі статуси"
+    };
+
+    var currentSortLabel = Model.SelectedSort switch
+    {
+        "priority_desc" => "Пріоритет ↓",
+        "priority_asc" => "Пріоритет ↑",
+        "date_asc" => "Термін: найближчі",
+        "date_desc" => "Термін: найпізніші",
+        _ => "Сортування"
+    };
+}
+
+<!-- 1. Верхня Bento-шапка (Заголовок + KPI + Прогрес XP) -->
+<div class="row g-3 mb-3 align-items-stretch">
+    <div class="col-lg-8">
+        <div class="app-card bento-hero p-4 h-100 d-flex flex-column justify-content-between gap-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div>
+                    <div class="text-uppercase small fw-semibold text-accent mb-1" style="letter-spacing: 0.08em; font-size: 0.72rem;">
+                        Робочий простір
+                    </div>
+                    <h3 class="fw-bold m-0">@currentListTitle</h3>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <a asp-action="ExportCsv"
+                       asp-route-listId="@Model.SelectedListId"
+                       asp-route-category="@Model.SelectedCategory"
+                       asp-route-status="@Model.SelectedStatus"
+                       class="btn btn-soft btn-sm px-3 py-2" title="Експортувати в CSV">
+                        <i class="bi bi-download me-1"></i>CSV
+                    </a>
+                    <button type="button" id="openCreateModalBtn" class="btn btn-accent d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#createTaskModal">
+                        <i class="bi bi-plus-lg"></i>
+                        <span>Нове завдання</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <div class="mini-stat-chip">
+                    <span class="mini-dot" style="background: var(--accent);"></span>
+                    <span class="text-muted">Активних:</span>
+                    <strong class="text-white">@activeCount</strong>
+                </div>
+                <div class="mini-stat-chip">
+                    <span class="mini-dot" style="background: var(--neon-green);"></span>
+                    <span class="text-muted">Виконано:</span>
+                    <strong style="color: var(--neon-green);">@completedCount</strong>
+                </div>
+                @if (overdueCount > 0)
+                {
+                    <div class="mini-stat-chip is-danger">
+                        <span class="mini-dot" style="background: var(--neon-red);"></span>
+                        <span class="text-muted">Прострочено:</span>
+                        <strong style="color: var(--neon-red);">@overdueCount</strong>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="xp-card h-100 d-flex flex-column justify-content-between">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div>
+                    <div class="small text-white-50">Твій прогрес</div>
+                    <div class="fs-4 fw-bold lh-sm">Рівень @Model.Stats.Level</div>
+                </div>
+                <span class="badge rounded-pill px-3 py-2">
+                    🔥 @Model.Stats.CurrentStreak дн.
+                </span>
+            </div>
+            <div>
+                <div class="d-flex justify-content-between small text-white-50 mb-1">
+                    <span>До наступного рівня</span>
+                    <span class="fw-semibold text-white">@Model.Stats.XpInCurrentLevel / 200 XP</span>
+                </div>
+                <div class="xp-progress">
+                    <div class="bg-accent h-100" style="width: @(Model.Stats.XpInCurrentLevel / 2)%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Горизонтальна панель списків (замість лівого сайдбару) -->
+<div class="app-card lists-dock p-2 px-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+        <a asp-action="Index" class="list-pill @(Model.SelectedListId == null ? "is-active" : "")">
+            <i class="bi bi-inbox"></i>
+            <span>Усі завдання</span>
+        </a>
+        @foreach (var list in Model.Lists)
+        {
+            <div class="list-pill @(Model.SelectedListId == list.Id ? "is-active" : "")">
+                <a asp-action="Index" asp-route-listId="@list.Id" class="text-decoration-none text-reset d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-folder2"></i>
+                    <span>@list.Title</span>
+                </a>
+                @if (Model.Lists.Count > 1)
+                {
+                    <form asp-action="DeleteList" asp-route-id="@list.Id" method="post" class="m-0 d-inline-flex">
+                        <button type="submit" class="list-pill-del" title="Видалити список">
+                            <i class="bi bi-x"></i>
+                        </button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+
+    <form asp-action="CreateList" method="post" class="d-flex align-items-center gap-2 list-add-form">
+        <input type="text" name="title" class="form-control form-control-sm" placeholder="+ Новий список..." required />
+        <button type="submit" class="btn btn-soft btn-sm px-2" title="Створити список">
+            <i class="bi bi-plus-lg"></i>
+        </button>
+    </form>
+</div>
+
+<!-- 3. Командна панель: Пошук + Фільтри + Перемикач Сітка/Список -->
+<div class="command-bar d-flex flex-wrap align-items-center gap-2 mb-4">
+    <div class="search-box flex-grow-1">
+        <i class="bi bi-search search-icon"></i>
+        <input type="text" id="liveSearchInput" class="form-control search-input" placeholder="Швидкий пошук завдань... (натисни /)" autocomplete="off" />
+    </div>
+
+    <div class="dropdown">
+        <button class="cyber-filter-btn @(Model.SelectedCategory.HasValue ? "is-active" : "")" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span><i class="bi bi-tag me-1"></i>@GetCategoryName(Model.SelectedCategory)</span>
+            <i class="bi bi-chevron-down small"></i>
+        </button>
+        <ul class="dropdown-menu cyber-dropdown-menu">
+            <li>
+                <a class="dropdown-item @(Model.SelectedCategory == null ? "active" : "")"
+                   asp-action="Index" asp-route-listId="@Model.SelectedListId" asp-route-status="@Model.SelectedStatus" asp-route-sortBy="@Model.SelectedSort">
+                    Усі категорії
+                </a>
+            </li>
+            @foreach (TaskCategory cat in Enum.GetValues(typeof(TaskCategory)))
+            {
+                <li>
+                    <a class="dropdown-item @(Model.SelectedCategory == cat ? "active" : "")"
+                       asp-action="Index" asp-route-listId="@Model.SelectedListId" asp-route-category="@cat" asp-route-status="@Model.SelectedStatus" asp-route-sortBy="@Model.SelectedSort">
+                        @GetCategoryName(cat)
+                    </a>
+                </li>
+            }
+        </ul>
+    </div>
+
+    <div class="dropdown">
+        <button class="cyber-filter-btn @(!string.IsNullOrEmpty(Model.SelectedStatus) ? "is-active" : "")" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span><i class="bi bi-funnel me-1"></i>@currentStatusLabel</span>
+            <i class="bi bi-chevron-down small"></i>
+        </button>
+        <ul class="dropdown-menu cyber-dropdown-menu">
+            <li>
+                <a class="dropdown-item @(string.IsNullOrEmpty(Model.SelectedStatus) ? "active" : "")"
+                   asp-action="Index" asp-route-listId="@Model.SelectedListId" asp-route-category="@Model.SelectedCategory" asp-route-sortBy="@Model.SelectedSort">
+                    Усі статуси
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item @(Model.SelectedStatus == "active" ? "active" : "")"
+                   asp-action="Index" asp-route-listId="@Model.SelectedListId" asp-route-category="@Model.SelectedCategory" asp-route-status="active" asp-route-sortBy="@Model.SelectedSort">
+                    Невиконані
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item @(Model.SelectedStatus == "completed" ? "active" : "")"
+                   asp-action="Index" asp-route-listId="@Model.SelectedListId" asp-route-category="@Model.SelectedCategory" asp-route-status="completed" asp-route-sortBy="@Model.SelectedSort">
+                    Виконані
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <div class="dropdown">
+        <button class="cyber-filter-btn @(!string.IsNullOrEmpty(Model.SelectedSort) ? "is-active" : "")" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span><i class="bi bi-arrow-down-up me-1"></i>@currentSortLabel</span>
+            <i class="bi bi-chevron-down small"></i>
+        </button>
+        <ul class="dropdown-menu cyber-dropdown-menu dropdown-menu-end">
+            <li>
+                <a class="dropdown-item @(string.IsNullOrEmpty(Model.SelectedSort) ? "active" : "")"
+                   asp-action="Index" asp-route-listId="@Model.SelectedListId" asp-route-category="@Model.SelectedCategory" asp-route-status="@Model.SelectedStatus">
+                    За замовчуванням
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item @(Model.SelectedSort == "priority_desc" ? "active" : "")"
+                   asp-action="Index" asp-route-listId="@Model.SelectedListId" asp-route-category="@Model.SelectedCategory" asp-route-status="@Model.SelectedStatus" asp-route-sortBy="priority_desc">
+                    Пріоритет ↓
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item @(Model.SelectedSort == "priority_asc" ? "active" : "")"
+                   asp-action="Index" asp-route-listId="@Model.SelectedListId" asp-route-category="@Model.SelectedCategory" asp-route-status="@Model.SelectedStatus" asp-route-sortBy="priority_asc">
+                    Пріоритет ↑
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item @(Model.SelectedSort == "date_asc" ? "active" : "")"
+                   asp-action="Index" asp-route-listId="@Model.SelectedListId" asp-route-category="@Model.SelectedCategory" asp-route-status="@Model.SelectedStatus" asp-route-sortBy="date_asc">
+                    Термін: найближчі
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item @(Model.SelectedSort == "date_desc" ? "active" : "")"
+                   asp-action="Index" asp-route-listId="@Model.SelectedListId" asp-route-category="@Model.SelectedCategory" asp-route-status="@Model.SelectedStatus" asp-route-sortBy="date_desc">
+                    Термін: найпізніші
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    @if (Model.SelectedCategory.HasValue || !string.IsNullOrEmpty(Model.SelectedStatus) || !string.IsNullOrEmpty(Model.SelectedSort))
+    {
+        <a asp-action="Index" asp-route-listId="@Model.SelectedListId" class="btn btn-soft btn-sm px-3 py-2" title="Скинути фільтри">
+            <i class="bi bi-arrow-counterclockwise"></i>
+        </a>
+    }
+
+    <div class="view-toggle-group" role="group" aria-label="Вигляд завдань">
+        <button type="button" class="view-toggle-btn is-active" id="btnViewGrid" title="Сітка (2 колонки)">
+            <i class="bi bi-grid"></i>
+        </button>
+        <button type="button" class="view-toggle-btn" id="btnViewList" title="Список">
+            <i class="bi bi-list-ul"></i>
+        </button>
+    </div>
+</div>
+
+<!-- 4. Робоча область із завданнями -->
+@if (!Model.Tasks.Any())
+{
+    <div class="app-card p-5 text-center text-muted">
+        <i class="bi bi-check2-circle fs-1 d-block mb-2 text-accent"></i>
+        <div class="fw-semibold fs-5 text-white">Поки що порожньо</div>
+        <div class="small mb-3">Створи своє перше завдання або зміни фільтри.</div>
+        <button type="button" class="btn btn-accent btn-sm px-4" data-bs-toggle="modal" data-bs-target="#createTaskModal">
+            <i class="bi bi-plus-lg me-1"></i>Додати завдання
+        </button>
+    </div>
+}
+else
+{
+    <div id="tasksContainer" class="tasks-grid">
+        @foreach (var task in Model.Tasks)
+        {
+            <div class="task-item-wrap" data-search-text="@($"{task.Title} {task.Description}".ToLower())">
+                <partial name="_TaskCard" model="task" />
+            </div>
+        }
+    </div>
+
+    <div id="searchEmptyState" class="app-card p-4 text-center text-muted d-none mt-3">
+        <i class="bi bi-search fs-3 d-block mb-2 text-accent"></i>
+        <div class="fw-semibold text-white">Нічого не знайдено</div>
+        <div class="small">Спробуй змінити пошуковий запит.</div>
+    </div>
+}
+
+<!-- Модальне вікно створення завдання -->
+<div class="modal fade" id="createTaskModal" tabindex="-1" aria-labelledby="createTaskModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content app-card border-0 p-2">
+            <div class="modal-header border-0 pb-1">
+                <h5 class="modal-title fw-bold d-flex align-items-center gap-2" id="createTaskModalLabel">
+                    <i class="bi bi-plus-circle-fill text-accent"></i>
+                    <span>Нове завдання</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрити"></button>
+            </div>
+            <form asp-action="CreateTask" method="post">
+                <div class="modal-body pt-2">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Назва завдання</label>
+                        <input type="text" name="Title" class="form-control" placeholder="Що потрібно зробити?" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Опис (необов'язково)</label>
+                        <textarea name="Description" class="form-control" rows="2" placeholder="Нотатка або деталі..."></textarea>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Список</label>
+                            <select name="TodoListId" class="form-select">
+                                @foreach (var list in Model.Lists)
+                                {
+                                    <option value="@list.Id" selected="@(Model.SelectedListId == list.Id)">@list.Title</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Дедлайн</label>
+                            <input type="datetime-local" name="DueDate" class="form-control" />
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Категорія</label>
+                            <select name="Category" class="form-select">
+                                <option value="@TaskCategory.Work">Робота</option>
+                                <option value="@TaskCategory.Study">Навчання</option>
+                                <option value="@TaskCategory.Personal">Особисте</option>
+                                <option value="@TaskCategory.Other">Інше</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Пріоритет</label>
+                            <select name="Priority" class="form-select">
+                                <option value="@PriorityLevel.Low">Низький</option>
+                                <option value="@PriorityLevel.Medium">Середній</option>
+                                <option value="@PriorityLevel.High">Високий</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Повторення</label>
+                            <select name="Recurrence" class="form-select">
+                                <option value="@RecurrenceType.None">Не повторювати</option>
+                                <option value="@RecurrenceType.Daily">Щодня</option>
+                                <option value="@RecurrenceType.Weekly">Щотижня</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-2">
+                    <button type="button" class="btn btn-soft" data-bs-dismiss="modal">Скасувати</button>
+                    <button type="submit" class="btn btn-accent px-4">Створити</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // 1. Перемикач Сітка / Список
+            const container = document.getElementById('tasksContainer');
+            const btnGrid = document.getElementById('btnViewGrid');
+            const btnList = document.getElementById('btnViewList');
+            const VIEW_KEY = 'taskflow_layout_mode';
+
+            function applyViewMode(mode = 'grid') {
+                if (!(container instanceof HTMLElement)) return;
+                const isList = mode === 'list';
+                container.classList.toggle('tasks-list', isList);
+                container.classList.toggle('tasks-grid', !isList);
+                if (btnGrid) btnGrid.classList.toggle('is-active', !isList);
+                if (btnList) btnList.classList.toggle('is-active', isList);
+                localStorage.setItem(VIEW_KEY, mode);
+            }
+
+            applyViewMode(localStorage.getItem(VIEW_KEY) || 'grid');
+
+            if (btnGrid) btnGrid.addEventListener('click', () => applyViewMode('grid'));
+            if (btnList) btnList.addEventListener('click', () => applyViewMode('list'));
+
+            // 2. Миттєвий пошук завдань
+            const searchInput = document.getElementById('liveSearchInput');
+            const emptyState = document.getElementById('searchEmptyState');
+            const items = document.querySelectorAll('.task-item-wrap');
+
+            if (searchInput instanceof HTMLInputElement) {
+                searchInput.addEventListener('input', function () {
+                    const query = searchInput.value.trim().toLowerCase();
+                    let visibleCount = 0;
+
+                    items.forEach(function (item) {
+                        if (!(item instanceof HTMLElement)) return;
+                        const text = item.getAttribute('data-search-text') || '';
+                        const match = !query || text.includes(query);
+                        item.classList.toggle('d-none', !match);
+                        if (match) visibleCount++;
+                    });
+
+                    if (emptyState instanceof HTMLElement) {
+                        emptyState.classList.toggle('d-none', visibleCount > 0);
+                    }
+                });
+            }
+
+            // 3. Гарячі клавіші: "/" для пошуку, "Alt + N" для нового завдання
+            document.addEventListener('keydown', function (e) {
+                const tag = document.activeElement?.tagName;
+                const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+                if (e.key === '/' && !isTyping && searchInput instanceof HTMLInputElement) {
+                    e.preventDefault();
+                    searchInput.focus();
+                }
+
+                if (e.altKey && e.key.toLowerCase() === 'n') {
+                    e.preventDefault();
+                    const btn = document.getElementById('openCreateModalBtn');
+                    if (btn instanceof HTMLElement) btn.click();
+                }
+            });
+        });
+    </script>
+}

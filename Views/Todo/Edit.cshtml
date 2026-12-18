@@ -1,0 +1,96 @@
+@model TodoApp.Models.TodoTask
+@using TodoApp.Models
+
+@{
+    ViewData["Title"] = "Редагування завдання";
+    var lists = ViewBag.Lists as List<TodoList> ?? new List<TodoList>();
+}
+
+<div class="row g-4">
+    <div class="col-md-7">
+        <div class="card border-0 shadow-sm p-4 app-card">
+            <h4 class="fw-bold mb-3">Редагувати завдання</h4>
+            <form asp-action="Edit" method="post">
+                <input type="hidden" asp-for="Id" />
+                <div class="mb-3">
+                    <label class="form-label">Назва</label>
+                    <input asp-for="Title" class="form-control" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Опис</label>
+                    <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Список</label>
+                        <select asp-for="TodoListId" class="form-select">
+                            @foreach (var l in lists)
+                            {
+                                <option value="@l.Id">@l.Title</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Дедлайн</label>
+                        <input asp-for="DueDate" type="datetime-local" class="form-control" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Категорія</label>
+                        <select asp-for="Category" class="form-select" asp-items="Html.GetEnumSelectList<TaskCategory>()"></select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Пріоритет</label>
+                        <select asp-for="Priority" class="form-select" asp-items="Html.GetEnumSelectList<PriorityLevel>()"></select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Повторення</label>
+                        <select asp-for="Recurrence" class="form-select" asp-items="Html.GetEnumSelectList<RecurrenceType>()"></select>
+                    </div>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-accent">Зберегти</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Скасувати</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-md-5">
+        <div class="card border-0 shadow-sm p-4 app-card">
+            <h5 class="fw-bold mb-3">Підзавдання (Чекліст)</h5>
+            <form asp-action="AddSubTask" method="post" class="d-flex gap-2 mb-3">
+                <input type="hidden" name="taskId" value="@Model.Id" />
+                <input type="text" name="title" class="form-control form-control-sm" placeholder="Новий крок..." required />
+                <button type="submit" class="btn btn-sm btn-accent">+</button>
+            </form>
+
+            @if (!Model.SubTasks.Any())
+            {
+                <div class="small text-muted">Кроків поки немає.</div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-2">
+                    @foreach (var sub in Model.SubTasks)
+                    {
+                        <div class="d-flex justify-content-between align-items-center p-2 border rounded">
+                            <form asp-action="ToggleSubTask" method="post" class="d-flex align-items-center gap-2 m-0">
+                                <input type="hidden" name="subTaskId" value="@sub.Id" />
+                                <input type="hidden" name="taskId" value="@Model.Id" />
+                                <button type="submit" class="btn btn-sm @(sub.IsCompleted ? "btn-success" : "btn-outline-secondary")">
+                                    @(sub.IsCompleted ? "✓" : "○")
+                                </button>
+                                <span class="@(sub.IsCompleted ? "text-decoration-line-through text-muted" : "")">@sub.Title</span>
+                            </form>
+                            <form asp-action="DeleteSubTask" method="post" class="m-0">
+                                <input type="hidden" name="subTaskId" value="@sub.Id" />
+                                <input type="hidden" name="taskId" value="@Model.Id" />
+                                <button type="submit" class="btn btn-sm btn-link text-danger p-0">✕</button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
