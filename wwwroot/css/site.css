@@ -950,3 +950,30 @@ h1, h2, h3, h4, h5, .brand-mark, .btn-accent {
     border-radius: 12px !important;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
 }
+
+html {
+    scroll-behavior: smooth;
+}
+
+::selection {
+    background: rgba(34, 211, 238, 0.28);
+    color: var(--text-main);
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--bg-main);
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.28);
+    border-radius: 99px;
+}
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: rgba(34, 211, 238, 0.55);
+    }
